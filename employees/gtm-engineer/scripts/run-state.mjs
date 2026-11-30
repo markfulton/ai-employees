@@ -30,13 +30,23 @@ export function inspectLease(root, id, period, budgetMinutes, now = Date.now()) 
   const remaining = Math.max(0, budget - spent);
   return remaining > 0 ? { allowed: true, resume: true, remaining_ms: remaining } : { allowed: false, reason: 'period budget exhausted; refresh unfinished work next eligible period', lease };
 }
+function acquireClaimLock(lock, now = Date.now(), staleMs = 60000) {
+  try { return fs.openSync(lock, 'wx'); }
+  catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    try {
+      const st = fs.statSync(lock);
+      if (now - st.mtimeMs > staleMs) { fs.unlinkSync(lock); return fs.openSync(lock, 'wx'); }
+    } catch {}
+    return null;
+  }
+}
 export function claimRun(root, id, period, budgetMinutes, now = Date.now()) {
   const p = leasePath(root, id);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   const lock = p + '.claim';
-  let fd;
-  try { fd = fs.openSync(lock, 'wx'); }
-  catch (e) { if (e.code === 'EEXIST') return { allowed: false, reason: 'claim transaction busy; inspect an orphaned claim before removing it' }; throw e; }
+  const fd = acquireClaimLock(lock, now);
+  if (fd === null) return { allowed: false, reason: 'claim transaction busy; inspect an orphaned claim before removing it' };
   try {
     const check = inspectLease(root, id, period, budgetMinutes, now);
     if (!check.allowed) return check;
@@ -49,7 +59,8 @@ export function claimRun(root, id, period, budgetMinutes, now = Date.now()) {
 export function finishRun(root, id, token, status, now = Date.now()) {
   if (!['completed', 'partial'].includes(status)) throw new Error('Finish status must be completed or partial');
   const p = leasePath(root, id), lock = p + '.claim';
-  const fd = fs.openSync(lock, 'wx');
+  const fd = acquireClaimLock(lock, now);
+  if (fd === null) throw new Error('claim transaction busy');
   try {
     const lease = readLease(root, id);
     if (!lease || lease.token !== token || lease.status !== 'in-progress') throw new Error('Only the current claim owner may finish');
@@ -77,6 +88,11 @@ function selftest() {
     assert.equal(claimRun(root, 'test-run', 'p2', 10, next.deadline + 1).allowed, false);
     assert.equal(claimRun(root, 'test-run', 'p3', 10, next.deadline + 2).allowed, true);
     assert.throws(() => readLease(root, '../outside'));
+    const staleLock = path.join(root, 'state/run-leases/test-run.json.claim');
+    fs.writeFileSync(staleLock, '');
+    const past = new Date(Date.now() - 120000);
+    fs.utimesSync(staleLock, past, past);
+    assert.equal(claimRun(root, 'test-run', 'p4', 10, Date.now()).allowed, true);
     console.log('run-state: selftest PASS');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }

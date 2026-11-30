@@ -172,7 +172,7 @@ export function catalog(root) {
       review_note: latest && latest.revision === revision ? (latest.note || "") : "",
       publication,
       effective_status: receipt ? receipt.effective_status || null : null,
-      receipt_url: receipt ? receipt.url || null : null,
+      receipt_url: receipt ? safeHttpUrl(receipt.url) : null,
       delivery,
       slots,
       images,
@@ -200,6 +200,11 @@ export function record(root, { set, status, note = "", revision = null }) {
   return catalog(root).find((c) => c.set === set);
 }
 
+function safeHttpUrl(u) {
+  if (typeof u !== "string") return null;
+  try { const p = new URL(u); return (p.protocol === "http:" || p.protocol === "https:") ? u : null; } catch { return null; }
+}
+
 function esc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -220,7 +225,7 @@ function page(root) {
         <input type="text" placeholder="Note, one line, optional" maxlength="500">
       </div>` : `<p class="muted">${it.publication === "published" ? "Published. Pausing a live ad is a change list line, not a review." : "Not reviewable yet: the set needs at least one image and one slot."}</p>`;
     const delivery = it.delivery.state === "delivering" ? `delivering (${it.delivery.impressions} impressions on ${it.delivery.on})` : it.delivery.state;
-    return `<article data-set="${esc(it.set)}" data-revision="${esc(it.revision)}">
+    return `<article dir="auto" data-set="${esc(it.set)}" data-revision="${esc(it.revision)}">
       <h2>${esc(it.title || it.set)}</h2>
       <p class="path">${esc(it.set)} <code>${esc(it.revision.slice(0, 12))}</code></p>
       <p>${chip("review", it.review)} ${chip("publication", it.publication)}${it.effective_status ? " " + chip("platform", it.effective_status) : ""} ${chip("delivery", delivery)}</p>
