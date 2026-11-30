@@ -186,8 +186,8 @@ const SALUTATION = /^(hi|hey|hello|dear|thanks for|great question)\b[^\n]{0,40}[
 // Two halves on purpose. A trailing \b after a comma never matches, because a
 // comma and the space after it are both non-word characters, so the sign offs
 // that end in a comma need their own alternation.
-const SIGN_OFF = /\b(?:best regards|kind regards|warm regards|sincerely)\b|\b(?:cheers|best|thanks|regards|warmly),/i;
-const SUBJECT_LINE = /\bsubject\s*:/i;
+const SIGN_OFF = /\b(?:best regards|kind regards|warm regards|sincerely)\b|\b(?:cheers|best|thanks|regards|warmly),|(?:مع خالص التحية|مع أطيب التحيات|وتفضلوا بقبول فائق الاحترام|تحياتي،|شكراً لك،)/iu;
+const SUBJECT_LINE = /(?:\bsubject\s*:|(?:^|\s)(?:الموضوع|عنوان الرسالة)\s*:)/iu;
 
 // Length caps. A run record carries counts and paths, never prose.
 const CAPS = { notes: 400, output: 220, blocker: 320, routine: 80, period: 16, stamp: 40 };
@@ -667,6 +667,7 @@ function selftest() {
   add("a post body", (r) => { r.notes = "Hi Sam, thanks for the question about the migration."; }, false, true);
   add("a subject line", (r) => { r.outputs = ["subject: quick question about hiring"]; }, false, true);
   add("a sign off", (r) => { r.notes = "closed with Best, Mark"; }, false, true);
+  add("an Arabic draft leak", (r) => { r.notes = "مرحباً سارة، الموضوع: عرض شراكة تحياتي،"; }, false, true);
   add("an unresolved placeholder", (r) => { r.period = "2026-03-05"; r.notes = "swept «source»"; }, false, true);
   add("a multi line field", (r) => { r.notes = "line one\nline two"; }, false, true);
 

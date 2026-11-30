@@ -125,7 +125,11 @@ const COUNT_NOUNS = [
   "days?", "weeks?", "months?", "years?", "hours?", "minutes?",
 ];
 
+const ARABIC_CALQUE_SLOP = /(?:يكسر|تكسر|ينكسر|كسر)\s+(?:عمل|الوكيل|النظام|الأداء|الدقة|التكامل|التوافقية|الكود|الخادم|المنصة)/gu;
+const BIDI_CONTROL = /[\u202A-\u202E\u2066-\u2069]/g;
+
 const METRIC_PATTERNS = [
+  ["Arabic percentage or metric", /(?:\d+|[٠-٩]+)(?:[.,](?:\d+|[٠-٩]+))?\s*(?:%|٪|\s+(?:بالمئة|في المئة|عميل|عملاء|مستخدم|مستخدمين|مشترك|مشتركين|ريال|دولار|درهم|دينار|أضعاف|مرات))(?![\p{L}\p{N}_])/gu],
   ["percentage", new RegExp("\\b\\d[\\d,.]*\\s*%", "g")],
   ["percentage", new RegExp("\\b\\d[\\d,.]*\\s*percent\\b", "gi")],
   ["currency", new RegExp("[$£€¥]\\s?\\d[\\d,.]*\\s*(?:k|m|bn?|million|billion)?\\b", "gi")],
@@ -499,7 +503,7 @@ function check(text, dest, ctx) {
   /* Rule 4. Voice. */
   if (profile.voice) {
     for (const word of ctx.voice.bannedWords) {
-      const re = new RegExp("(^|[^\\w-])(" + escapeRe(word) + ")(?![\\w-])", "gi");
+      const re = new RegExp("(^|[^\\p{L}\\p{N}_-])(" + escapeRe(word) + ")(?![\\p{L}\\p{N}_-])", "giu");
       let m;
       while ((m = re.exec(prose)) !== null) {
         const idx = m.index + m[1].length;
@@ -530,11 +534,21 @@ function check(text, dest, ctx) {
         at(m.index, m[0].length, "banned-closer", "\"" + closer + "\" is a banned closer in " + ctx.voice.source);
       }
     }
+    let cm;
+    const calqueRe = new RegExp(ARABIC_CALQUE_SLOP.source, ARABIC_CALQUE_SLOP.flags);
+    while ((cm = calqueRe.exec(prose)) !== null) {
+      at(cm.index, cm[0].length, "banned-word", "\"" + cm[0] + "\" is a literal English calque; use يعطل or إخلال instead.");
+    }
+  }
+  let bm;
+  const bidiRe = new RegExp(BIDI_CONTROL.source, BIDI_CONTROL.flags);
+  while ((bm = bidiRe.exec(text)) !== null) {
+    at(bm.index, 1, "bidi-override", "Trojan Source BiDi override character is forbidden.");
   }
 
   /* Rule 5. Hashtags. */
   if (profile.hashtag && ctx.voice.hashtagPolicy === "none") {
-    const re = /(^|[^\w&#])#([A-Za-z][\w]*)/g;
+    const re = /(^|[^\p{L}\p{N}_&#])#([\p{L}_][\p{L}\p{N}_]*)/gu;
     let m;
     while ((m = re.exec(prose)) !== null) {
       const tag = m[2];
@@ -656,6 +670,10 @@ function selftest() {
     ["banned opener inside a bullet", "- Most founders skip this step.", "dm", ctx, ["banned-opener"]],
     ["banned closer", "So it goes. The real shift is this: nobody checks.", "email", ctx, ["banned-closer"]],
     ["hashtag", "Shipped it today. #founders", "dm", ctx, ["hashtag"]],
+    ["Arabic hashtag", "نشرنا التحديث اليوم #الذكاء_الاصطناعي", "dm", ctx, ["hashtag"]],
+    ["Arabic calque slop", "هذا التحديث يكسر عمل الوكيل في الإنتاج.", "dm", ctx, ["banned-word"]],
+    ["Arabic unsourced metric", "حققنا ٤٢٪ نسبة رد مع ١٠٠ عميل.", "dm", ctx, ["metric"]],
+    ["Trojan Source BiDi override", "Clean line \u202E hidden", "plain", ctx, ["bidi-override"]],
     ["hex colour is not a hashtag", "<div style=\"color:#fff\">ok</div>", "dashboard", ctx, []],
     ["unsourced percentage", "We see a 42% reply rate on this segment.", "email", ctx, ["metric"]],
     ["sourced percentage passes", "We see a 42% reply rate on this segment.", "email", withProof, []],

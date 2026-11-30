@@ -184,12 +184,12 @@ const SECRET_CLASSES = [
 const EMAIL_ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/;
 const ANY_URL = /\bhttps?:\/\/\S/i;
 const PLACEHOLDER = /[«»]/; // guillemets, the kit's unresolved marker
-const SALUTATION = /^(hi|hey|hello|dear)\b[^\n]{0,40}[,!]/i;
+const SALUTATION = /^(?:(?:hi|hey|hello|dear)\b|(?:مرحبا|مرحباً|أهلاً|اهلا|السلام عليكم|عزيزي|عزيزتي|حضرة|سعادة)\s)[^\n]{0,40}[,!،]/iu;
 // Two halves on purpose. A trailing \b after a comma never matches, because a
 // comma and the space after it are both non-word characters, so the sign offs
 // that end in a comma need their own alternation.
-const SIGN_OFF = /\b(?:best regards|kind regards|warm regards|sincerely)\b|\b(?:cheers|best|thanks|regards|warmly),/i;
-const SUBJECT_LINE = /\bsubject\s*:/i;
+const SIGN_OFF = /\b(?:best regards|kind regards|warm regards|sincerely)\b|\b(?:cheers|best|thanks|regards|warmly),|(?:مع خالص التحية|مع أطيب التحيات|وتفضلوا بقبول فائق الاحترام|تحياتي،|شكراً لك،)/iu;
+const SUBJECT_LINE = /(?:\bsubject\s*:|(?:^|\s)(?:الموضوع|عنوان الرسالة)\s*:)/iu;
 
 // Length caps. A run record carries counts and paths, never prose.
 const CAPS = { notes: 400, output: 220, blocker: 320, routine: 80, period: 16, stamp: 40 };
@@ -667,6 +667,7 @@ function selftest() {
   add("a draft body", (r) => { r.notes = "Hi Sam, I saw your job post and wanted to reach out."; }, false, true);
   add("a subject line", (r) => { r.outputs = ["subject: quick question about hiring"]; }, false, true);
   add("a sign off", (r) => { r.notes = "closed with Best, Mark"; }, false, true);
+  add("an Arabic draft leak", (r) => { r.notes = "مرحباً سارة، الموضوع: عرض شراكة تحياتي،"; }, false, true);
   add("an unresolved placeholder", (r) => { r.period = "2026-03-04"; r.notes = "swept «source»"; }, false, true);
   add("a multi line field", (r) => { r.notes = "line one\nline two"; }, false, true);
 

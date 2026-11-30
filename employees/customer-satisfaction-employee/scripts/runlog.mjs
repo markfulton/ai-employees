@@ -166,12 +166,12 @@ const SECRET_CLASSES = [
 const EMAIL_ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/;
 const ANY_URL = /\bhttps?:\/\/\S/i;
 const PLACEHOLDER = /[«»]/; // guillemets, the kit's unresolved marker
-const SALUTATION = /^(hi|hey|hello|dear)\b[^\n]{0,40}[,!]/i;
+const SALUTATION = /^(?:(?:hi|hey|hello|dear)\b|(?:مرحبا|مرحباً|أهلاً|اهلا|السلام عليكم|عزيزي|عزيزتي|حضرة|سعادة)\s)[^\n]{0,40}[,!،]/iu;
 // Two halves on purpose. A trailing \b after a comma never matches, because a
 // comma and the space after it are both non-word characters, so the sign offs
 // that end in a comma need their own alternation.
-const SIGN_OFF = /\b(?:best regards|kind regards|warm regards|sincerely)\b|\b(?:cheers|best|thanks|regards|warmly),/i;
-const SUBJECT_LINE = /\bsubject\s*:/i;
+const SIGN_OFF = /\b(?:best regards|kind regards|warm regards|sincerely)\b|\b(?:cheers|best|thanks|regards|warmly),|(?:مع خالص التحية|مع أطيب التحيات|وتفضلوا بقبول فائق الاحترام|تحياتي،|شكراً لك،)/iu;
+const SUBJECT_LINE = /(?:\bsubject\s*:|(?:^|\s)(?:الموضوع|عنوان الرسالة)\s*:)/iu;
 // A ticket id is <surface>:<account-or-reviewer-slug>:<item id>, so it names
 // the customer who complained, and a run log naming which of the member's
 // customers is unhappy is the worst line in this kit to paste into a thread.

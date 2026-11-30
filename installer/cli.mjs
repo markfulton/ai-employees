@@ -77,9 +77,23 @@ function resolveSlug(word) {
   return null;
 }
 
+function realAncestor(p) {
+  let cur = path.resolve(p);
+  const tail = [];
+  while (!fs.existsSync(cur)) {
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    tail.unshift(path.basename(cur));
+    cur = parent;
+  }
+  try { cur = fs.realpathSync(cur); } catch {}
+  return path.join(cur, ...tail);
+}
+
 function underCloudSync(p) {
-  const norm = path.resolve(p).toLowerCase().replace(/\\/g, "/");
-  return SYNC_MARKERS.some((m) => norm.includes(m));
+  const raw = path.resolve(p).toLowerCase().replace(/\\/g, "/");
+  const real = realAncestor(p).toLowerCase().replace(/\\/g, "/");
+  return SYNC_MARKERS.some((m) => raw.includes(m) || real.includes(m));
 }
 
 function isEmptyDir(p) {
